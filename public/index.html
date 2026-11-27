@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalmCampus</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-emerald-50 min-h-screen text-slate-800">
+<main class="max-w-2xl mx-auto p-4 sm:p-6">
+  <header class="text-center my-6">
+    <h1 class="text-3xl font-bold text-emerald-800">🌿 CalmCampus</h1>
+    <p class="text-slate-600">A quick stress check-in and a mindfulness routine, just for you.</p>
+    <p class="text-xs text-slate-500 mt-1">A wellness tool, not a therapist. It cannot diagnose or replace professional care.</p>
+  </header>
+
+  <form id="form" class="bg-white rounded-2xl shadow p-5 space-y-4">
+    <div>
+      <label class="block text-sm font-medium mb-1" for="mood">How are you feeling?</label>
+      <select id="mood" class="w-full border rounded-lg p-2">
+        <option value="great">😀 Great</option><option value="okay" selected>🙂 Okay</option>
+        <option value="low">😞 Low</option><option value="anxious">😰 Anxious</option>
+        <option value="overwhelmed">😵 Overwhelmed</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="stress">Stress level: <span id="stressVal" class="font-bold">5</span>/10</label>
+      <input id="stress" type="range" min="1" max="10" value="5" class="w-full">
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="sleep">Hours of sleep last night</label>
+      <input id="sleep" type="number" min="0" max="24" step="0.5" value="6" class="w-full border rounded-lg p-2">
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="note">What's on your mind? (optional)</label>
+      <textarea id="note" maxlength="800" rows="4" class="w-full border rounded-lg p-2" placeholder="e.g., Midterms start Monday and I have two papers due..."></textarea>
+    </div>
+    <button id="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg py-3">Get my check-in</button>
+  </form>
+
+  <div id="loading" class="hidden text-center my-6 text-emerald-700">
+    <div class="inline-block h-6 w-6 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin align-middle mr-2"></div>
+    Preparing your routine...
+  </div>
+  <pre id="stream" class="hidden mt-4 text-xs bg-slate-900 text-emerald-300 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto" aria-label="Live AI output"></pre>
+  <div id="error" class="hidden mt-4 bg-red-50 border border-red-200 text-red-700 rounded-xl p-4" role="alert"></div>
+  <div id="crisis" class="hidden mt-4 bg-rose-50 border-2 border-rose-300 rounded-xl p-5" role="alert"></div>
+  <section id="result" class="hidden mt-4 bg-white rounded-2xl shadow p-5 space-y-4"></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let crisisInfo = null;
+fetch('/api/config').then(r => r.json()).then(c => crisisInfo = c.crisis).catch(() => {});
+
+$('stress').addEventListener('input', e => $('stressVal').textContent = e.target.value);
+
+// Escape text before inserting into HTML (AI output is untrusted).
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function showCrisis(info) {
+  const c = info || crisisInfo || { message: 'Please contact a trusted person or emergency services (911).', contacts: [] };
+  $('crisis').innerHTML = `<h2 class="text-lg font-bold text-rose-800 mb-2">You're not alone 💛</h2>
+    <p class="mb-3">${esc(c.message)}</p>
+    <ul class="space-y-1">${c.contacts.map(x => `<li><strong>${esc(x.name)}:</strong> ${esc(x.detail)}</li>`).join('')}</ul>`;
+  $('crisis').classList.remove('hidden');
+  $('crisis').scrollIntoView({ behavior: 'smooth' });
+}
+
+function showResult(d) {
+  if (d.crisis_flag) { showCrisis(); }
+  if (!d.in_scope) {
+    $('result').innerHTML = `<p>${esc(d.summary)}</p>`;
+    $('result').classList.remove('hidden');
+    return;
+  }
+  const badge = { low: 'bg-green-100 text-green-800', moderate: 'bg-yellow-100 text-yellow-800', high: 'bg-orange-100 text-orange-800', crisis: 'bg-rose-100 text-rose-800' }[d.stress_level] || 'bg-slate-100';
+  const r = d.mindfulness_routine || {};
+  const steps = (r.steps || []).map(s => `<li>${esc(s)}</li>`).join('');
+  const tips = (d.self_care_tips || []).map(s => `<li>${esc(s)}</li>`).join('');
+  $('result').innerHTML = `
+    <span class="inline-block px-3 py-1 rounded-full text-sm font-semibold ${badge}">Stress: ${esc(d.stress_level)}</span>
+    <p>${esc(d.summary)}</p>
+    ${steps ? `<div class="bg-emerald-50 rounded-xl p-4"><h3 class="font-bold text-emerald-800">${esc(r.title)} <span class="font-normal text-sm">(${esc(r.duration_minutes)} min)</span></h3><ol class="list-decimal ml-5 mt-2 space-y-1">${steps}</ol></div>` : ''}
+    ${tips ? `<div><h3 class="font-bold">Self-care tips</h3><ul class="list-disc ml-5 space-y-1">${tips}</ul></div>` : ''}
+    ${d.referral_message ? `<p class="text-sm text-slate-600 border-t pt-3">${esc(d.referral_message)}</p>` : ''}`;
+  $('result').classList.remove('hidden');
+}
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  ['error', 'crisis', 'result', 'stream'].forEach(id => $(id).classList.add('hidden'));
+  $('stream').textContent = '';
+  $('loading').classList.remove('hidden');
+  $('submit').disabled = true;
+
+  const body = {
+    mood: $('mood').value, stress: parseInt($('stress').value, 10),
+    sleep: parseFloat($('sleep').value), note: $('note').value
+  };
+  let buffer = '';
+  const fail = (msg) => { $('error').textContent = msg; $('error').classList.remove('hidden'); };
+
+  try {
+    const res = await fetch('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Request failed.'); }
+
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let pending = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += dec.decode(value, { stream: true });
+      const events = pending.split('\n\n'); pending = events.pop();
+      for (const ev of events) {
+        const type = (ev.match(/^event: (.*)$/m) || [])[1];
+        const data = JSON.parse((ev.match(/^data: (.*)$/m) || [])[1] || 'null');
+        if (type === 'chunk') { buffer += data; $('stream').classList.remove('hidden'); $('stream').textContent = buffer; }
+        else if (type === 'crisis') { showCrisis(data); }
+        else if (type === 'error') { fail(data.error); }
+        else if (type === 'done') {
+          $('stream').classList.add('hidden');
+          try { showResult(JSON.parse(buffer)); } catch { fail('Could not read the AI response. Please try again.'); }
+        }
+      }
+    }
+  } catch (err) {
+    fail(err.message || 'Network error. Please check your connection and try again.');
+  } finally {
+    $('loading').classList.add('hidden'); $('submit').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
