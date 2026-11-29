@@ -65,7 +65,7 @@ export const CRISIS_RESOURCES = {
   contacts: [
     { name: 'NCMH Crisis Hotline (Philippines)', detail: '1553 (toll-free, landline) or 0917-899-8727 / 0966-351-4518' },
     { name: 'Emergency', detail: '911' },
-    { name: 'USC Guidance / Counseling Office', detail: 'Add your campus office contact here (+63-32-401-2300 or +63-32-230-0100)' }
+    { name: 'USC Guidance / Counseling Office', detail: '(+63-32-401-2300 or +63-32-230-0100)' }
   ]
 };
 
