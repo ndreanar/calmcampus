@@ -1,35 +1,52 @@
-# CalmCampus (SDG 3: Good Health & Well-being)
+# CalmCampus: AI Stress Check-in & Mindfulness Coach
 
-AI stress check-in and mindfulness coach for university students, powered by Google AI Studio (Gemini API).
-A wellness tool only. It does not diagnose or replace professional care.
+**SDG 3: Good Health & Well-being** | Course: GE-FEL-AIS
+
+CalmCampus helps university students (built for USC, Cebu) do a quick daily stress check-in and get a short guided mindfulness routine, powered by Google AI Studio (Gemini API). It is a wellness tool only. It does not diagnose or replace professional care.
+
+**Live demo:** https://calmcampus-va5d.onrender.com
+**Video walkthrough:** _add link_
+
+## Features
+
+- Daily check-in form: mood, stress level (1-10), hours of sleep, and an optional note
+- Structured Gemini response (JSON schema): stress level, summary, mindfulness routine with steps, self-care tips, referral message
+- Streaming response with a loading state
+- Safety: System Instructions (no diagnosis, no medication advice, off-topic refusal, prompt-injection resistance), plus a fixed crisis panel with hotlines that appears before any AI call when crisis language is detected
+- Input validation, backup-model retry, and clear error messages
+- API key kept on the server (environment variable), never sent to the browser
+
+## How it works
+
+Browser (HTML + Tailwind) -> Express server (`server.js`) -> Gemini API via `@google/genai` -> streamed JSON back to the browser as Server-Sent Events.
+
+| File | Purpose |
+|---|---|
+| `server.js` | Express API, validation, crisis pre-check, streaming, error handling |
+| `config.js` | System Instructions, JSON schema, generation parameters, safety settings, crisis resources |
+| `public/index.html` | User interface |
+| `.env.example` | Template for environment variables |
 
 ## Run locally
-1. Install Node.js 18+.
+
+1. Install Node.js 18 or newer.
 2. Get an API key at https://aistudio.google.com/apikey
-3. In this folder:
-   ```
-   npm install
-   cp .env.example .env      # then edit .env and paste your key
-   npm start
-   ```
+3. In the project folder:
+
+```
+npm install
+cp .env.example .env     # then edit .env and paste your key
+npm start
+```
+
 4. Open http://localhost:3000
 
-If you get a "model unavailable" error, set `GEMINI_MODEL` in `.env` to a model ID shown in AI Studio.
+Environment variables: `GEMINI_API_KEY` (required), `GEMINI_MODEL` (optional, defaults to `gemini-3.8-flash`), `PORT` (optional).
 
-## Push to GitHub
-```
-git init
-git add .
-git commit -m "CalmCampus"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/calmcampus.git
-git push -u origin main
-```
-`.env` is in `.gitignore`, so your key is not uploaded. Never commit it.
+## Deployment
 
-## Deploy
-This app has a Node backend (to keep the API key private), so use a host that runs Node, e.g. Render or Railway:
-build command `npm install`, start command `npm start`, and add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) as environment variables in the host's dashboard.
+Deployed on Render as a Node web service (build command `npm install`, start command `npm start`) with `GEMINI_API_KEY` and `GEMINI_MODEL` set as environment variables. The `.env` file is listed in `.gitignore` and is never committed.
 
-## Before submitting
-- Verify the hotline numbers and add the USC guidance contact in `config.js` (`CRISIS_RESOURCES`).
+## Disclaimer
+
+CalmCampus is not a therapist, doctor, or crisis service. If you or someone you know is in danger, contact local emergency services or a crisis hotline.
